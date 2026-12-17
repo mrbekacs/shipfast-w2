@@ -2,6 +2,8 @@
 
 **Deadline: Sunday 20 December 2026, 23:59 (Tashkent time).** Submit on Datacademy.uz.
 
+### [Github Link](https://github.com/mrbekacs/shipfast-w2)
+
 ## The story
 
 **ShipFast** is a delivery aggregator in Uzbekistan and Kazakhstan. It doesn't own trucks: five
