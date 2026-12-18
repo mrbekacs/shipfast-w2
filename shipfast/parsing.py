@@ -23,7 +23,7 @@ def parse_amount(value) -> Decimal | None:
         if not value.is_finite() or value.as_tuple().exponent < -2:
             raise ValueError("Invalid amount")
 
-        return value.quantize(Decimal("0.01"))
+        return Decimal(format(value, ".2f"))
 
     elif isinstance(value, int) and not isinstance(value, bool):
         value = str(value)
@@ -85,14 +85,14 @@ def parse_amount(value) -> Decimal | None:
 
     result = Decimal(whole + "." + fraction.ljust(2, "0"))
 
-    return -result if negative else result
+    return result.copy_negate() if negative else result
 
 
 def parse_datetime(value) -> dt.datetime | None:
     if value is None:
         return None
 
-    if isinstance(value, str):
+    if isinstance(value, int):
         value = str(value)
 
     if not isinstance(value, str):
@@ -203,6 +203,6 @@ def normalize_phone(value) -> str | None:
         return "+998" + digits
 
     if len(digits) == 10 and digits.startswith("8"):
-        return "+998" + digits[1:0]
+        return "+998" + digits[1:]
 
     return None
