@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 from decimal import Decimal
 import re
+import math
 
 
 def parse_amount(value) -> Decimal | None:
@@ -88,20 +89,120 @@ def parse_amount(value) -> Decimal | None:
 
 
 def parse_datetime(value) -> dt.datetime | None:
-    """T2. Any supported timestamp -> NAIVE datetime in Tashkent local time (UTC+5). None if empty."""
-    raise NotImplementedError
+    if value is None:
+        return None
+
+    if isinstance(value, str):
+        value = str(value)
+
+    if not isinstance(value, str):
+        raise ValueError("Invalid datetime type")
+
+    value = value.strip()
+
+    if not value:
+        return None
+
+    tashkent = dt.timezone(dt.timedelta(hours=5))
+
+    if re.fullmatch(r"[0-9]{9,11}", value):
+        epoch = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+        result = epoch + dt.timedelta(seconds=int(value))
+        return result.astimezone(tashkent).replace(tzinfo=None)
+
+    match = re.fullmatch(r"(\S+)([ T])([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(Z|[+-][0-9]{2}:[0-9]{2})?", value)
+
+    if not match:
+        raise ValueError("Invalid datetime format")
+
+    date_part, separator, time_part, offset = match.groups()
+
+    if separator == "T" and "-" not in date_part:
+        raise ValueError("Invalid datetime separator")
+
+    day = parse_date(date_part)
+
+    fmt = "%H:%M:%S" if len(time_part) == 8 else "%H:%M"
+
+    if offset:
+        fmt += "%z"
+        time_part += offset
+
+    parsed_time = dt.datetime.strptime(time_part, fmt)
+
+    result = dt.datetime.combine(day, parsed_time.timetz())
+
+    if result.tzinfo is not None:
+        result = result.astimezone(tashkent).replace(tzinfo=None)
+
+    return result
 
 
 def parse_date(value) -> dt.date | None:
-    """T2. YYYY-MM-DD, DD.MM.YYYY or MM/DD/YYYY -> date. None if empty."""
-    raise NotImplementedError
+    if value is None:
+        return None
+
+    if not isinstance(value, str):
+        raise ValueError("Invalid date type")
+
+    value = value.strip()
+
+    if not value:
+        return None
+
+    formats = [
+        (r"[0-9]{4}-[0-9]{2}-[0-9]{2}", "%Y-%m-%d"),
+        (r"[0-9]{2}\.[0-9]{2}\.[0-9]{4}", "%d.%m.%Y"),
+        (r"[0-9]{2}/[0-9]{2}/[0-9]{4}", "%m/%d/%Y")
+    ]
+
+    for pattern, fmt in formats:
+        if re.fullmatch(pattern, value):
+            return dt.datetime.strptime(value, fmt).date()
+
+    raise ValueError("Invalid date format")
 
 
 def parse_weight(value) -> float | None:
-    """T3. '1.5', '1,5', '2.25 kg', '1500g' -> kilograms rounded to 3 decimals. None if empty."""
-    raise NotImplementedError
+    if value is None:
+        return None
+
+    value = str(value).strip().lower()
+
+    if not value:
+        return None
+
+    match = re.fullmatch(r"([+-]?[0-9]+(?:[.,][0-9]+)?)\s*(kg|g)?", value)
+
+    if not match:
+        raise ValueError("Invalid weight")
+
+    number, unit = match.groups()
+
+    weight = float(number.replace(",", "."))
+
+    if not math.isfinite(weight):
+        raise ValueError("Invalid weight")
+
+    if unit == "g":
+        weight /= 1000
+
+    return round(weight, 3)
 
 
 def normalize_phone(value) -> str | None:
-    """T3. Any Uzbek phone spelling -> '+998XXXXXXXXX', or None if it isn't a valid Uzbek number."""
-    raise NotImplementedError
+    if value is None:
+        return None
+
+    digits = re.sub(r"[^0-9]", "", str(value))
+
+    if len(digits) == 12 and digits.startswith("998"):
+        return "+" + digits
+
+    if len(digits) == 9:
+        return "+998" + digits
+
+    if len(digits) == 10 and digits.startswith("8"):
+        return "+998" + digits[1:0]
+
+    return None
