@@ -55,11 +55,12 @@ def clean_shipments(raw: pd.DataFrame, carriers: list[dict], cities: dict) -> tu
             city_lookup[alias.strip().casefold()] = canonical
 
     valid_statuses = {
-    "created",
-    "in_transit",
-    "delivered",
-    "cancelled",
-    "lost"}
+        "created",
+        "in_transit",
+        "delivered",
+        "cancelled",
+        "lost"
+        }
 
     clean_records = []
 
