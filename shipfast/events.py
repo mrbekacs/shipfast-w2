@@ -95,5 +95,73 @@ def read_events(folder) -> tuple[pd.DataFrame, dict]:
 
 
 def delivery_metrics(clean: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
-    """T6. One row per clean shipment: shipment_id, delivered_at, transit_hours, on_time."""
-    raise NotImplementedError
+    delivered = events.loc[
+        events["type"] == "delivered",
+        ["shipment_id", "ts"]
+    ].copy()
+
+    candidates = delivered.merge(
+        clean[["shipment_id", "created_at", "status"]],
+        on="shipment_id",
+        how="inner"
+    )
+
+    candidates = candidates.loc[
+        (candidates["status"] != "cancelled") &
+        (candidates["ts"] >= candidates["created_at"])
+    ]
+
+    first_delivery = candidates.groupby(
+        "shipment_id", as_index=False
+    )["ts"].min()
+
+    first_delivery = first_delivery.rename(
+        columns={"ts": "delivered_at"}
+    )
+
+    metrics = clean[
+        ["shipment_id", "created_at", "promised_date"]
+    ].merge(
+        first_delivery,
+        on="shipment_id",
+        how="left"
+    )
+
+    transit_hours = []
+    on_time = []
+
+    for row in metrics.to_dict("records"):
+        delivered_at = row["delivered_at"]
+        created_at = row["created_at"]
+        promised_date = row["promised_date"]
+
+        if pd.isna(delivered_at):
+            transit_hours.append(None)
+            on_time.append(None)
+            continue
+
+        duration = delivered_at - created_at
+        hours = duration.total_seconds() / 3600
+
+        transit_hours.append(round(hours, 2))
+
+        if pd.isna(promised_date):
+            on_time.append(None)
+        else:
+            on_time.append(
+                delivered_at.date() <= pd.Timestamp(promised_date).date()
+            )
+
+    metrics["transit_hours"] = pd.Series(transit_hours, dtype=object)
+    metrics["on_time"] = pd.Series(on_time, dtype=object)
+
+    metrics["delivered_at"] = metrics["delivered_at"].astype(object)
+    metrics["delivered_at"] = metrics["delivered_at"].where(
+        metrics["delivered_at"].notna(), None
+    )
+
+    metrics = metrics[
+        ["shipment_id", "delivered_at", "transit_hours", "on_time"]
+    ]
+
+    return metrics.sort_values("shipment_id").reset_index(drop=True)
