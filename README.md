@@ -4,6 +4,9 @@
 
 ### [Github Link](https://github.com/mrbekacs/shipfast-w2)
 
+>[!NOTE]
+> I forgot to do a commit for each task after T5, that's why I had to store the actual code somewhere temporarily and make a commit for each task one by one in order to be able make more/separate commits for each task. Therefore, there's a considerably small amount of time between commits for tasks T6-T10.
+
 ## The story
 
 **ShipFast** is a delivery aggregator in Uzbekistan and Kazakhstan. It doesn't own trucks: five
